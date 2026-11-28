@@ -56,6 +56,15 @@ made-up data (runs in CI). A real-data test runs locally when
 `SENTINEL_REGEN_CSV` and `SENTINEL_PUBLISHED_CSV` are set; it passed on
 2026-10-29.
 
+## Sensor filter (SEN-122, Nov 28)
+
+The single-packet RST/FIN filter now lives in one place,
+`sentinel_features/flow_filter.py`. `regenerate.py` and the sensor
+(`sensor/pcap_flows.py`) both call it. Before this, the sensor kept these
+flows: on Tuesday it gave 571,202 flows, about 18% above the reference. With
+the same filter it gives 468,725, the count in the table above (+0.31%
+against the published CSV), so the sensor now meets the 1% rule too.
+
 ## Not covered
 
 Only Tuesday was regenerated. Values per flow and the sensor in file mode
