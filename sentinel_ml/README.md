@@ -2,6 +2,15 @@
 
 Machine learning models, baselines, evaluation templates, and ensemble comparisons for Sentinel network intrusion detection on the cleaned NFS-2023-TE flow dataset.
 
+## Setup
+
+On macOS, install the OpenMP runtime before the Python dependencies. LightGBM needs it to load:
+
+```bash
+brew install libomp
+pip install -r requirements.txt
+```
+
 ## Modules
 
 - `baselines.py` (SEN-FR-07): Majority-class (`DummyClassifier`) and `LogisticRegression` sanity baselines with data leakage check across binary and multi-class tasks (`with` and `without` `dst_port`).

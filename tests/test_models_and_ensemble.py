@@ -168,7 +168,7 @@ def test_eval_report_v1_contains_all_sen108_sections():
         "## 2. Per-Class Precision, Recall, F1, Support, Benign FPR, and Confusion Matrices",
         "## 3. `Rare attack` Class Merge Quoted from `data/processed/data_card.json` (`SEN-FR-05`)",
         "## 4. Leakage Check Result (`SEN-106`) & Weights & Biases Run Links (`SEN-107`)",
-        "## 5. Provisional Stage 2 Quality Targets Confirmed or Changed with Kam",
+        "## 5. Proposed Stage 2 Quality Targets",
         "attack classes with fewer than 100 flows after cleaning are merged into 'Rare attack'",
         "https://forge.coreweave.com/wandb/wcs-sentinel/Sentinel/runs/k3gmz3iz",
     ):
