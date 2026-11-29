@@ -17,6 +17,7 @@ from datetime import timedelta
 import nfstream
 
 from sentinel_data.label_plugins import FlowLabelManager, PayloadManager
+from sentinel_features.flow_filter import drop_single_packet_rst_fin
 from sentinel_features.nfstream_config import build_streamer
 
 logger = logging.getLogger(__name__)
@@ -37,14 +38,7 @@ def regenerate(day: str, pcap_path: str, output_path: str):
     logger.info(f"NFStream generated flows: {len(df)}")
     logger.info(f"Time required: {timedelta(seconds=time.time() - start)}")
 
-    keep = ~(
-        (df["bidirectional_packets"] == 1)
-        & (
-            (df["bidirectional_rst_packets"] == 1)
-            | (df["bidirectional_fin_packets"] == 1)
-        )
-    )
-    out = df[keep].rename(columns={"udps.label": "label"})
+    out = drop_single_packet_rst_fin(df).rename(columns={"udps.label": "label"})
     logger.info(f"Flows filtered: {len(df) - len(out)}")
 
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
