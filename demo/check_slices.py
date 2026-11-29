@@ -18,6 +18,7 @@ imports nfstream.
 
 Writes:
   - results/sen-135/summary.csv   (one row per slice)
+  - results/sen-135/summary.md    (results table with header + totals)
   - results/sen-135/<slice>.json  (full per-slice detail, incl. SHAP sample)
 """
 
@@ -30,6 +31,7 @@ import lightgbm  # noqa: F401
 
 import argparse
 import csv
+import datetime as _dt
 import json
 import sys
 from pathlib import Path
@@ -153,6 +155,116 @@ def _verdict(attacker_alert_share: float, attacker_hit_class_share: float,
     return "PARTIAL"
 
 
+def _fmt_pct(x) -> str:
+    """Format a 0..1 share as a percentage string; blank for None/NaN."""
+    if x is None:
+        return ""
+    try:
+        xf = float(x)
+    except (TypeError, ValueError):
+        return ""
+    if xf != xf:  # NaN
+        return ""
+    return f"{xf * 100:.1f}%"
+
+
+def _fmt_conf(x) -> str:
+    if x is None:
+        return ""
+    try:
+        xf = float(x)
+    except (TypeError, ValueError):
+        return ""
+    if xf != xf:
+        return ""
+    return f"{xf:.3f}"
+
+
+def build_summary_markdown(
+    rows: list[dict],
+    model_version: str | None,
+    threshold: float,
+    missing: list[str] | None = None,
+    run_date: str | None = None,
+) -> str:
+    """Render the SEN-135 results table as Markdown.
+
+    Pure helper — no nfstream, no I/O — so it can be unit-tested on Windows.
+    `rows` is the same list main() writes to summary.csv; errored slices are
+    dicts with only `slice_name` and `error`.
+    """
+    missing = missing or []
+    if run_date is None:
+        run_date = _dt.date.today().isoformat()
+
+    lines: list[str] = []
+    lines.append("# SEN-135: Demo slice results")
+    lines.append("")
+    lines.append(f"- Model version: `{model_version or 'unknown'}`")
+    lines.append(f"- Threshold: {threshold}")
+    lines.append(f"- Run date: {run_date}")
+    lines.append(f"- Slices run: {len(rows)}")
+    if missing:
+        lines.append(f"- Missing PCAPs (skipped): {', '.join(missing)}")
+    else:
+        lines.append("- Missing PCAPs (skipped): none")
+    lines.append("")
+
+    header = [
+        "slice", "expected class", "attacker<->victim flows",
+        "attacker alerts", "alert share", "hit-class share",
+        "other alerts", "median confidence",
+        "single-packet RST/FIN flows", "verdict",
+    ]
+    lines.append("| " + " | ".join(header) + " |")
+    lines.append("|" + "|".join(["---"] * len(header)) + "|")
+
+    counts = {"HIT": 0, "PARTIAL": 0, "MISS": 0, "ERROR": 0}
+    total_other = 0
+    for r in rows:
+        if "error" in r:
+            counts["ERROR"] += 1
+            lines.append(
+                f"| {r.get('slice_name', '')} | — | — | — | — | — | — | — | — | "
+                f"ERROR: {r['error']} |"
+            )
+            continue
+        verdict = r.get("verdict", "")
+        if verdict in counts:
+            counts[verdict] += 1
+        total_other += int(r.get("other_alerts") or 0)
+        lines.append("| " + " | ".join([
+            str(r.get("slice_name", "")),
+            str(r.get("expected_model_class", "")),
+            str(r.get("flows_attacker_victim", "")),
+            str(r.get("attacker_alerts", "")),
+            _fmt_pct(r.get("attacker_alert_share")),
+            _fmt_pct(r.get("attacker_hit_class_share")),
+            str(r.get("other_alerts", "")),
+            _fmt_conf(r.get("attacker_median_confidence")),
+            str(r.get("single_packet_rst_fin", "")),
+            verdict,
+        ]) + " |")
+
+    lines.append(
+        f"| **totals** | | | | | | **{total_other}** | | | "
+        f"HIT={counts['HIT']} PARTIAL={counts['PARTIAL']} "
+        f"MISS={counts['MISS']} ERROR={counts['ERROR']} |"
+    )
+    lines.append("")
+    lines.append(
+        "Notes: \"other alerts\" are traffic outside the labelled "
+        "attacker<->victim pair and are possible false alarms. The "
+        "single-packet RST/FIN column is informational only (SEN-122, "
+        "handled separately — training dropped these flows, the sensor "
+        "doesn't). \"Rare attack\" slices cannot be a clean HIT because "
+        "those classes are merged in training (see "
+        "docs/eval/sen-134-threshold.md)."
+    )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def check_slice(
     package: dict,
     slice_row: dict,
@@ -217,6 +329,7 @@ def check_slice(
 
     return {
         "slice_name": slice_row["slice_name"],
+        "model_version": package.get("version"),
         "slice_label": slice_label,                    # raw label from slice.csv
         "expected_model_class": expected_model_class,  # what the model can predict
         "mapping_status": mapping_status,              # direct | rare | unknown
@@ -287,24 +400,42 @@ def main():
         except Exception as e:
             print(f"  ERROR on {row['slice_name']}: {e!r}", file=sys.stderr)
             result = {"slice_name": row["slice_name"], "error": repr(e)}
-        (args.out_dir / f"{row['slice_name']}.json").write_text(json.dumps(result, indent=2, default=str))
+        # Make sure every row carries the model version, even error rows,
+        # so summary.csv/summary.md always show which package was used.
+        result.setdefault("model_version", package.get("version"))
+        (args.out_dir / f"{row['slice_name']}.json").write_text(
+            json.dumps(result, indent=2, default=str), encoding="utf-8",
+        )
         summary_rows.append(result)
 
     summary_csv = args.out_dir / "summary.csv"
     if summary_rows:
         keys = [k for k in [
-            "slice_name", "slice_label", "expected_model_class", "mapping_status",
+            "slice_name", "model_version", "slice_label",
+            "expected_model_class", "mapping_status",
             "flows_total", "flows_attacker_victim",
             "flows_other", "attacker_alerts", "attacker_alert_share",
             "attacker_hit_class_share", "other_alerts",
             "attacker_median_confidence", "single_packet_rst_fin", "verdict",
         ]]
-        with summary_csv.open("w", newline="") as f:
+        with summary_csv.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=keys)
             w.writeheader()
             for r in summary_rows:
                 w.writerow({k: r.get(k) for k in keys})
         print(f"[sen-135] wrote {summary_csv}")
+
+        summary_md = args.out_dir / "summary.md"
+        summary_md.write_text(
+            build_summary_markdown(
+                summary_rows,
+                model_version=package.get("version"),
+                threshold=args.threshold,
+                missing=missing,
+            ),
+            encoding="utf-8",
+        )
+        print(f"[sen-135] wrote {summary_md}")
 
     if missing:
         print(f"[sen-135] MISSING PCAPs (expected in {args.slices}): {missing}", file=sys.stderr)

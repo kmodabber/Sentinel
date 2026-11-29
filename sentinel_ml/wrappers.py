@@ -17,7 +17,7 @@ from sklearn.preprocessing import LabelEncoder
 
 def drop_dst_port(df: pd.DataFrame) -> pd.DataFrame:
     """Drop the dst_port column; kept here so joblib pickles have a stable path."""
-    return df.drop(columns=["dst_port"])
+    return df.drop(columns=["dst_port"], errors="ignore")
 
 
 class StringClassLGBM(BaseEstimator, ClassifierMixin):
