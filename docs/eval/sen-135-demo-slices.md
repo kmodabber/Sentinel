@@ -11,6 +11,10 @@ offline eval numbers and what the sensor + packaged model actually produce
 on captured traffic, using the SEN-134 recommended threshold (0.89 by
 default; see `docs/eval/sen-134-threshold.md`).
 
+Related: UC-1 and the Stage 3 gate. Exercises SEN-FR-11 (package loads),
+SEN-FR-16 (sensor flows match the package) and SEN-FR-18 (confidence
+threshold).
+
 ## How to run
 
 Needs Linux or WSL with `nfstream==6.6.0` (the sensor pins it); on bare
