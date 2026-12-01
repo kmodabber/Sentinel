@@ -89,7 +89,7 @@
                                            "editorMode":  "code",
                                            "format":  "table",
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT\r\n    d.created_at AS \"Time\",\r\n    f.src_ip AS \"Source IP\",\r\n    f.dst_ip AS \"Destination IP\",\r\n    d.predicted_class AS \"Attack Type\",\r\n    ROUND(d.confidence::numeric, 3) AS \"Confidence\",\r\n    d.model_version AS \"Model Version\"\r\nFROM detections d\r\nJOIN flows f ON d.flow_id = f.id\r\nWHERE d.is_alert = TRUE\r\n  AND d.model_version = \u0027synthetic-fr20-v1\u0027\r\n  AND $__timeFilter(d.created_at)\r\nORDER BY d.created_at DESC\r\nLIMIT 100;",
+                                           "rawSql":  "SELECT\n    d.created_at AS \"Time\",\n    f.src_ip AS \"Source IP\",\n    f.dst_ip AS \"Destination IP\",\n    d.predicted_class AS \"Attack Type\",\n    ROUND(d.confidence::numeric, 3) AS \"Confidence\",\n    d.model_version AS \"Model Version\"\nFROM detections d\nJOIN flows f ON d.flow_id = f.id\nWHERE d.predicted_class \u003c\u003e \u0027BENIGN\u0027\n  AND $__timeFilter(d.created_at)\nORDER BY d.created_at DESC\nLIMIT 100;",
                                            "refId":  "A",
                                            "sql":  {
                                                        "columns":  [
@@ -207,7 +207,7 @@
                                            "editorMode":  "code",
                                            "format":  "table",
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT\r\n    predicted_class AS attack_type,\r\n    COUNT(*) AS detections\r\nFROM detections\r\nWHERE model_version = \u0027synthetic-fr20-v1\u0027\r\nGROUP BY predicted_class\r\nORDER BY detections DESC;",
+                                           "rawSql":  "SELECT\n    predicted_class AS attack_type,\n    COUNT(*) AS detections\nFROM detections\nGROUP BY predicted_class\nORDER BY detections DESC;",
                                            "refId":  "A",
                                            "sql":  {
                                                        "columns":  [
@@ -328,7 +328,7 @@
                                            "editorMode":  "code",
                                            "format":  "time_series",
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT\r\n    $__timeGroupAlias(seen_at, \u00271m\u0027),\r\n    COUNT(*) AS flows\r\nFROM flows\r\nWHERE $__timeFilter(seen_at)\r\nGROUP BY 1\r\nORDER BY 1;",
+                                           "rawSql":  "SELECT\n    $__timeGroupAlias(d.created_at, \u00271m\u0027),\n    COUNT(DISTINCT d.flow_id) AS flows\nFROM detections d\nWHERE $__timeFilter(d.created_at)\nGROUP BY 1\nORDER BY 1;",
                                            "refId":  "A",
                                            "sql":  {
                                                        "columns":  [
@@ -374,7 +374,7 @@
 
                    },
     "timezone":  "browser",
-    "title":  "Sentinel â€” Network Security Overview",
+    "title":  "Sentinel — Network Security Overview",
     "uid":  "fg5bg4usus0lcd",
     "version":  6,
     "__inputs":  [
