@@ -35,6 +35,8 @@ def _fake_flows(drop=()):
     df = pd.DataFrame({c: [1, 2] for c in cols})
     df["src_ip"] = ["10.0.0.1", "10.0.0.2"]
     df["dst_ip"] = ["10.0.0.9", "10.0.0.9"]
+    # Multi-packet flows, so the RST/FIN filter (SEN-122) keeps them.
+    df["bidirectional_packets"] = [5, 6]
     return df.drop(columns=list(drop))
 
 
@@ -63,6 +65,23 @@ def test_keep_metadata_puts_metadata_before_features(fake_pcap):
     assert list(flows.columns) == extra + FEATURES
     assert list(flows["src_ip"]) == ["10.0.0.1", "10.0.0.2"]
     assert len(flows) == 2
+
+
+def test_single_packet_rst_fin_flows_are_dropped(fake_pcap):
+    df = _fake_flows()
+    junk = df.iloc[[0]].assign(
+        src_ip="10.0.0.3",
+        bidirectional_packets=1,
+        bidirectional_rst_packets=1,
+        bidirectional_fin_packets=0,
+    )
+    df = pd.concat([junk, df], ignore_index=True)
+
+    flows = flows_from_pcap(fake_pcap(df), keep_metadata=True)
+
+    assert list(flows["src_ip"]) == ["10.0.0.1", "10.0.0.2"]
+    assert list(flows["bidirectional_packets"]) == [5, 6]
+    assert list(flows.index) == [0, 1]
 
 
 def test_keep_metadata_missing_column_raises(fake_pcap):

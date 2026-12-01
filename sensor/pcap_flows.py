@@ -2,6 +2,7 @@
 Turn a PCAP file into flows with the dataset's NFStream settings.
 
 Returns only the model's feature columns, in the model's order.
+Single-packet RST/FIN flows are dropped, as in the training data (SEN-122).
 """
 
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from sentinel_features.columns import select_features
+from sentinel_features.flow_filter import drop_single_packet_rst_fin
 from sentinel_features.nfstream_config import build_streamer
 
 METADATA_COLUMNS = [
@@ -31,6 +33,7 @@ def flows_from_pcap(pcap_path, keep_metadata: bool = False) -> pd.DataFrame:
     flows = build_streamer(str(path)).to_pandas()
     if flows is None or flows.empty:
         raise ValueError(f"no flows produced from {path}")
+    flows = drop_single_packet_rst_fin(flows)
 
     features = select_features(flows)
     if not keep_metadata:
