@@ -3,6 +3,7 @@ Turn a PCAP file into flows with the dataset's NFStream settings.
 
 Returns only the model's feature columns, in the model's order.
 Single-packet RST/FIN flows are dropped, as in the training data (SEN-122).
+The number dropped is in the returned frame's attrs["dropped_rst_fin"].
 """
 
 from pathlib import Path
@@ -33,10 +34,13 @@ def flows_from_pcap(pcap_path, keep_metadata: bool = False) -> pd.DataFrame:
     flows = build_streamer(str(path)).to_pandas()
     if flows is None or flows.empty:
         raise ValueError(f"no flows produced from {path}")
+    total = len(flows)
     flows = drop_single_packet_rst_fin(flows)
+    dropped = total - len(flows)
 
     features = select_features(flows)
     if not keep_metadata:
+        features.attrs["dropped_rst_fin"] = dropped
         return features
 
     missing = [c for c in METADATA_COLUMNS if c not in flows.columns]
@@ -45,4 +49,6 @@ def flows_from_pcap(pcap_path, keep_metadata: bool = False) -> pd.DataFrame:
 
     # Skip any metadata column that is already a model feature.
     extra = [c for c in METADATA_COLUMNS if c not in features.columns]
-    return pd.concat([flows[extra], features], axis=1)
+    result = pd.concat([flows[extra], features], axis=1)
+    result.attrs["dropped_rst_fin"] = dropped
+    return result
