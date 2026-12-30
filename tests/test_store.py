@@ -162,6 +162,44 @@ def test_register_model_runs_before_detections(package, monkeypatch):
     assert conn.log[0][1][0] == "sentinel-dummy-v0"
 
 
+def _run_main(monkeypatch, folder, *extra):
+    conn = FakeConn()
+    monkeypatch.setattr(run, "flows_from_pcap", lambda p, keep_metadata: make_flows(3))
+    monkeypatch.setattr(store, "connect", lambda: conn)
+    monkeypatch.setattr(
+        "sys.argv", ["run", "--pcap", "x.pcap", "--model", str(folder), *extra])
+    run.main()
+    return conn
+
+
+@pytest.mark.parametrize("args, expected", [
+    ([], "replay"),
+    (["--source", "honeypot"], "honeypot"),
+])
+def test_source_option_reaches_the_flows_table(package, monkeypatch, args, expected):
+    conn = _run_main(monkeypatch, package[0], *args)
+    assert [r[-1] for r in conn.rows(store.INSERT_FLOW)] == [expected] * 3
+
+
+def test_unknown_source_is_refused(package, monkeypatch):
+    with pytest.raises(SystemExit):
+        _run_main(monkeypatch, package[0], "--source", "honeypto")
+
+
+def test_parquet_matches_what_the_database_gets(package, monkeypatch, tmp_path):
+    out = tmp_path / "flows.parquet"
+    conn = _run_main(
+        monkeypatch, package[0], "--source", "honeypot", "--parquet", str(out))
+    saved = pd.read_parquet(out)
+    rows = conn.rows(store.INSERT_FLOW)
+    detections = conn.rows(store.INSERT_DETECTION)
+    assert len(saved) == len(rows) == 3
+    for (_, got), row, det in zip(saved.iterrows(), rows, detections):
+        assert (got["first_seen"], got["src_ip"], got["dst_ip"], got["src_port"],
+                got["dst_port"], got["protocol"], got["source"]) == (*row[:6], row[-1])
+        assert (got["model_version"], got["predicted_class"]) == det[1:3]
+
+
 def test_connect_needs_database_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(RuntimeError, match="DATABASE_URL"):

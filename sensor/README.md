@@ -15,10 +15,22 @@ Use `localhost` in `DATABASE_URL` when running from the host. The `postgres` hos
 
 Per flow it writes:
 
-- `flows`: time, IPs, ports, protocol, duration, packets, bytes, `source = 'replay'`
+- `flows`: time, IPs, ports, protocol, duration, packets, bytes, `source` (`replay` unless `--source` is set)
 - `detections`: `flow_id`, `predicted_class`, `confidence`, `model_version`, `is_alert = false`
 - `model_versions`: the package version (added if missing, since detections reference it)
 
 All rows for a run are written in one transaction, so a failure leaves nothing half-written. `is_alert` stays false until the threshold lands (SEN-FR-18).
+
+### Honeypot captures (TC-16)
+
+```bash
+python -m sensor.run --pcap <private folder>/honeypot.pcap \
+    --model models/sentinel-lgbm-noport-v1 \
+    --source honeypot --parquet <private folder>/honeypot_flows.parquet
+```
+
+`--source` takes `replay`, `live` or `honeypot`. `--parquet` also saves one row per flow: IPs, ports, protocol, first and last seen (UTC), predicted class, confidence, model version and source. The run prints how many flows were kept and how many the RST/FIN filter dropped. Merge rotated captures into one file first (`mergecap -F pcap`), so flows that cross a rotation aren't split. Keep the captures and the Parquet file outside the repo.
+
+Each run adds rows, so clear old honeypot rows before rerunning on a pull that covers the same days.
 
 Tests: `pytest tests/test_store.py`. Set `TEST_DATABASE_URL` to also run the round trip against a real database.

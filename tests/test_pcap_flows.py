@@ -82,6 +82,7 @@ def test_single_packet_rst_fin_flows_are_dropped(fake_pcap):
     assert list(flows["src_ip"]) == ["10.0.0.1", "10.0.0.2"]
     assert list(flows["bidirectional_packets"]) == [5, 6]
     assert list(flows.index) == [0, 1]
+    assert flows.attrs["dropped_rst_fin"] == 1
 
 
 def test_keep_metadata_missing_column_raises(fake_pcap):

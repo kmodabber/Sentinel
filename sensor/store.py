@@ -9,6 +9,11 @@ import json
 import os
 from datetime import datetime, timezone
 
+import pandas as pd
+
+# Values the flows.source CHECK in db/schema.sql allows.
+SOURCES = ("replay", "live", "honeypot")
+
 PROTOCOLS = {1: "ICMP", 6: "TCP", 17: "UDP"}
 
 INSERT_MODEL = """
@@ -69,6 +74,27 @@ def flow_row(flow, source):
     )
 
 
+def scored_flows_frame(flows, scores, source):
+    """One row per flow with its prediction, using the same values as the tables."""
+    if len(flows) != len(scores):
+        raise ValueError(f"{len(flows)} flows but {len(scores)} scores")
+    return pd.DataFrame({
+        "src_ip": flows["src_ip"].astype(str),
+        "src_port": flows["src_port"].astype(int),
+        "dst_ip": flows["dst_ip"].astype(str),
+        "dst_port": flows["dst_port"].astype(int),
+        "protocol": flows["protocol"].map(protocol_name),
+        "first_seen": pd.to_datetime(
+            flows["bidirectional_first_seen_ms"].astype("int64"), unit="ms", utc=True),
+        "last_seen": pd.to_datetime(
+            flows["bidirectional_last_seen_ms"].astype("int64"), unit="ms", utc=True),
+        "predicted_class": scores["predicted_class"].astype(str),
+        "confidence": scores["confidence"].astype(float),
+        "model_version": scores["model_version"],
+        "source": source,
+    })
+
+
 def register_model(conn, version, metrics=None):
     """Make sure the model version exists, because detections reference it."""
     with conn.cursor() as cur:
@@ -105,4 +131,3 @@ def store_scored_flows(conn, flows, scores, source="replay"):
         conn.rollback()
         raise
     return len(flows)
-
