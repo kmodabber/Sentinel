@@ -7,7 +7,7 @@ confidence >= threshold`. Flows below the threshold or predicted BENIGN
 are counted as BENIGN for per-class scoring.
 
 Run from the repo root (venv activated):
-    python scripts/eval_sen126_test.py --package models/sentinel-lgbm-noport-v1
+    python scripts/eval_sen126_test.py --package models/sentinel-lgbm-noport-v1 --threshold 0.93
 
 Outputs `results/sen-126/test_eval_<threshold>.json` with per-class
 precision / recall / F1 / support, macro-F1, attack recall, benign FPR,
