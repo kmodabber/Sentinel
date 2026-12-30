@@ -272,13 +272,16 @@ Interpretation:
   model gets 7 of them with precision `0.5` (F1 `0.4375`). On the 11
   non-rare classes both argmax configurations are identical at
   macro-F1 `0.9695`, and at argmax the with-port model actually has a
-  slightly higher benign FPR (`4.7e-05` vs `1e-04` in v1 / `7e-05` for
-  noport in this re-score) rather than lower.
+  lower benign FPR (`4.7e-05` vs `7e-05` for noport in this re-score).
+  Note v1 reported `0.9276` for the with-port argmax macro-F1; this
+  retrain gives `0.9252`, with the difference again landing in the
+  18-row `Rare attack` class (F1 `0.4667` in v1, `0.4375` here) —
+  non-rare macro-F1 is `~0.9695` in both.
 - At threshold 0.93, with-port is slightly better on every headline
   number (macro-F1 `+0.0088` all-12, non-rare `+0.0095`, attack recall
-  `+0.0037`, same benign FPR). The weak slow-DoS classes benefit the
-  most (`DoS slowloris` recall `0.7603` with port vs `0.7276` without;
-  `DoS Slowhttptest` recall `0.8822` vs `0.8636`).
+  `+0.0037`, same benign FPR). `DoS GoldenEye` benefits the most
+  (recall `0.9647` with port vs `0.8227` without), then `DoS slowloris`
+  (`0.7603` vs `0.7276`) and `DoS Slowhttptest` (`0.8822` vs `0.8636`).
 - We still ship the noport package. The reason is not a numeric
   advantage on this benchmark — it is that we don't want the sensor to
   rely on port numbers in production traffic, where the port
@@ -349,8 +352,9 @@ Interpretation:
 - Threshold selection evidence (val sweep + per-class floor) is
   surfaced next to the test numbers, including the 0.94 cliff on
   DoS Slowhttptest.
-- With-vs-without `dst_port` is now reported both at argmax (reused
-  from v1 as a sanity check) and at threshold 0.93 (new run).
+- With-vs-without `dst_port` is now reported both at argmax and at
+  threshold 0.93. The with-port numbers come from a new training run
+  in this report; only the noport argmax numbers are reused from v1.
 - `Rare attack` is called out as a known weak bucket, with the share
   of the macro-F1 drop attributable to the threshold made explicit.
 
