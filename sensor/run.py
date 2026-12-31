@@ -9,6 +9,9 @@ Reads DATABASE_URL from the environment. From the host use localhost, e.g.
 postgresql://sentinel:<password>@localhost:5432/sentinel
 """
 
+# ruff: noqa: I001 — lightgbm must stay before pandas; see sentinel_ml/dev_model.py.
+import lightgbm  # noqa: F401
+
 import argparse
 import json
 from pathlib import Path
